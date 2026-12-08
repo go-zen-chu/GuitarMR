@@ -41,6 +41,8 @@ export interface HeaderReading {
 
 export interface PageReading {
   header?: HeaderReading;
+  /** Claude found no score in the images (e.g. a chord chart taken for systems): nothing was read. */
+  notScore?: true;
   measures: MeasureReading[];
   /** What was dropped or missing, for the viewer. */
   warnings: string[];
@@ -52,8 +54,10 @@ const text = (v: unknown): string | undefined => (typeof v === "string" && v.tri
 /**
  * Check an answer (already parsed JSON) for the measures `ids` asked for.
  * Unknown ids are ignored; a missing id yields no reading and a warning.
+ * `{"score": false}` (no score in the images) yields no reading at all.
  */
 export function parseReading(answer: unknown, ids: readonly string[]): PageReading {
+  if (isObject(answer) && answer.score === false) return { notScore: true, measures: [], warnings: [] };
   const warnings: string[] = [];
   const list = isObject(answer) && Array.isArray(answer.measures) ? answer.measures : Array.isArray(answer) ? answer : [];
   const byId = new Map<string, Record<string, unknown>>();

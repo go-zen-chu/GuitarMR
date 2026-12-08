@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type PageLayout, analyzePage, measureSpans, systemLeft, systemRight } from "../src/detect.ts";
+import { type PageLayout, analyzePage, looksLikeScore, measureSpans, systemLeft, systemRight } from "../src/detect.ts";
 import { LEFT, RIGHT, chordChartPage, drawPage, skew, standardPage, turn } from "./synthetic.ts";
 
 const measureCounts = (layout: PageLayout): number[] => layout.systems.map((s) => measureSpans(s).length);
@@ -133,5 +133,24 @@ describe("analyzePage", () => {
 
   it("If the page is a chart of chord diagrams it should report no systems", () => {
     assert.deepEqual(analyzePage(chordChartPage()).systems, []);
+  });
+});
+
+describe("looksLikeScore", () => {
+  it("If the page is a score with or without a staff it should say so", () => {
+    assert.ok(looksLikeScore(analyzePage(standardPage().page)));
+    assert.ok(looksLikeScore(analyzePage(standardPage(false).page)));
+  });
+
+  it("If the page is a table of chord diagrams side by side it should say it is not a score, though systems were found", () => {
+    for (const gap of [0, 2]) {
+      const layout = analyzePage(chordChartPage(gap));
+      assert.ok(layout.systems.length > 0, `gap ${gap}`);
+      assert.equal(looksLikeScore(layout), false, `gap ${gap}`);
+    }
+  });
+
+  it("If no system was found it should leave the page to the no-systems path", () => {
+    assert.ok(looksLikeScore({ rotation: 0, skew: 0, width: 100, height: 100, systems: [] }));
   });
 });

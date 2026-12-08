@@ -7,11 +7,30 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { validate } from "@guitarmr/gts/validate";
-import { generatePdf, writePdf } from "@guitarmr/samples";
+import { SAMPLES, generatePdf, scanPages, writePdf } from "@guitarmr/samples";
 import type { Browser } from "playwright-core";
 import { analyzed, dropFiles, launch, loadExample, openPage, openSample, readEnded, show } from "./helpers.ts";
 
 type Doc = { source: { sha256: string }; sections: { measures: { id: string; review?: { status: string } }[] }[] };
+
+/**
+ * A page of chord diagrams drawn sideways side by side, four rows of them:
+ * each row's strings run on like a TAB's lines and every fret is a vertical
+ * line across them, so detection finds systems on it.
+ */
+function chordTablePage() {
+  const [width, height, spacing] = [2122, 3000, 18];
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  const ink = (x0: number, y0: number, x1: number, y1: number) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) data.fill(30, (y * width + x) * 4, (y * width + x) * 4 + 3);
+  };
+  for (let row = 0; row < 4; row++) {
+    const top = 500 + row * 600;
+    for (let i = 0; i < 6; i++) ink(150, top + i * spacing, 1970, top + i * spacing + 1);
+    for (let x = 150; x <= 1970; x += 4 * spacing) ink(x, top, x + 1, top + 5 * spacing + 1);
+  }
+  return { width, height, data };
+}
 
 describe("files in and out", { timeout: 300_000 }, () => {
   let browser: Browser;
@@ -29,6 +48,8 @@ describe("files in and out", { timeout: 300_000 }, () => {
     writeFileSync(join(dir, "broken.pdf"), "%PDF-1.4\nthis is not really a PDF\n");
     const blank = { width: 600, height: 850, data: new Uint8ClampedArray(600 * 850 * 4).fill(255) };
     writeFileSync(join(dir, "lyrics.pdf"), await writePdf([blank]));
+    const twinkle = SAMPLES["twinkle-twinkle"]!;
+    writeFileSync(join(dir, "with-chords.pdf"), await writePdf([...scanPages(twinkle, twinkle.build()), chordTablePage()]));
     writeFileSync(join(dir, "not-a-score.gts.json"), JSON.stringify({ hello: "world" }));
   });
   after(() => browser?.close());
@@ -85,6 +106,25 @@ describe("files in and out", { timeout: 300_000 }, () => {
     assert.match((await page.locator(".page.skipped").textContent())!, /スキップしました/);
     await page.setInputFiles("#pdf-file", join(dir, "song.pdf"));
     await analyzed(page, "song.pdf");
+    assert.deepEqual(errors, []);
+  });
+
+  it("If a page of the PDF is a table of chord diagrams it should leave it out of the score, say so, and bring it back on request", async () => {
+    const { page, errors } = await openPage(browser);
+    await openSample(page);
+    await page.setInputFiles("#pdf-file", join(dir, "with-chords.pdf"));
+    await analyzed(page, "with-chords.pdf");
+    // Its systems were found, but none of its "measures" are in the score, and the checks find nothing about them.
+    assert.match((await page.locator("#summary-stats").textContent())!, /2 ページ · 12 小節/);
+    const card = page.locator('.page[data-page="1"]');
+    assert.equal(await card.evaluate((li) => li.classList.contains("excluded")), true);
+    assert.equal(await card.locator(".page-note").textContent(), "楽譜ではなさそうなので外しました（コード表など）");
+    assert.equal(await page.locator('.page[data-page="0"] .page-note').isVisible(), false);
+    assert.equal(await page.locator("#checks").isVisible(), false);
+    await card.locator(".page-remove").click();
+    assert.doesNotMatch((await page.locator("#summary-stats").textContent())!, /· 12 小節/);
+    assert.equal(await card.locator(".page-note").isVisible(), false);
+    assert.equal(await page.locator("#checks").isVisible(), true);
     assert.deepEqual(errors, []);
   });
 

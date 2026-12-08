@@ -15,7 +15,7 @@
 
 import { type GtsDocument, measures } from "@guitarmr/gts";
 import { checkDocument, removePage, restorePage, reviewSummary, tabUnread } from "@guitarmr/extract";
-import { type PageLayout, type RgbaImage, type ScannedPage, buildDocument, renderPages, sha256Hex } from "@guitarmr/layoutscan";
+import { type PageLayout, type RgbaImage, type ScannedPage, buildDocument, looksLikeScore, renderPages, sha256Hex } from "@guitarmr/layoutscan";
 import * as pdfjs from "pdfjs-dist";
 import { coverArt, coverPixels, coverUrl } from "./cover.ts";
 import { createEditor } from "./editor.ts";
@@ -159,8 +159,12 @@ const state = {
   sha256: "",
   /** Object URLs of the original photos, per page. */
   photoUrls: [] as string[],
-  /** The layout-only document from detection, to start over from. */
+  /** The layout-only document from detection, every page with systems on it (to bring a page back from). */
   detected: null as GtsDocument | null,
+  /** The detected document without the pages that do not look like a score, to start over from. */
+  start: null as GtsDocument | null,
+  /** Pages Claude found no score on while reading. */
+  notScore: new Set<number>(),
   doc: null as GtsDocument | null,
   pages: new Map<number, PageView>(),
   selected: null as string | null,
@@ -195,7 +199,7 @@ function saveDraft() {
     .then(() => renderLibrary());
 }
 function dropDraft() {
-  void library.get(state.sha256).then((entry) => entry && library.put({ ...entry, doc: state.detected, updated: Date.now() }));
+  void library.get(state.sha256).then((entry) => entry && library.put({ ...entry, doc: state.start, updated: Date.now() }));
 }
 
 /** Make `doc` the current document and bring every view up to date. */
@@ -284,6 +288,9 @@ function showPageIncluded(page: number, included: boolean) {
   const button = li?.querySelector<HTMLButtonElement>(".page-remove");
   if (!li || !button) return;
   li.classList.toggle("excluded", !included);
+  const view = state.pages.get(page);
+  const note = li.querySelector<HTMLElement>(".page-note");
+  if (note) note.hidden = included || !view || (looksLikeScore(view.layout) && !state.notScore.has(page));
   button.textContent = included ? messages.removePage : messages.restorePage;
   button.title = included ? messages.removePageTitle : messages.restorePageTitle;
   button.classList.toggle("danger", included);
@@ -383,6 +390,11 @@ function pageCard(result: PageResult, photoUrl?: string): HTMLLIElement {
     facts.append(div);
   }
   head.append(facts);
+  const notScore = document.createElement("p");
+  notScore.className = "page-note";
+  notScore.textContent = messages.notScorePage;
+  notScore.hidden = true;
+  head.append(notScore);
   const reread = document.createElement("button");
   reread.type = "button";
   reread.className = "reread";
@@ -469,7 +481,8 @@ function reset() {
   for (const url of state.photoUrls) URL.revokeObjectURL(url);
   state.photoUrls = [];
   state.pages.clear();
-  state.doc = state.detected = null;
+  state.doc = state.detected = state.start = null;
+  state.notScore.clear();
   state.undo = [];
   ui.undoBar.hidden = true;
   state.sha256 = "";
@@ -559,6 +572,15 @@ async function cachedPage({ image, ...page }: PageResult): Promise<CachedPage> {
   return { ...page, ...(image ? { image: { data: await image.blob.arrayBuffer(), width: image.width, height: image.height } } : {}) };
 }
 
+/**
+ * The detected document without the pages whose systems do not look like a
+ * score's (a table of chord diagrams), unless that would leave nothing.
+ */
+function withoutStrayPages(detected: GtsDocument, pages: ScannedPage[]): GtsDocument {
+  const stray = pages.filter((p) => !looksLikeScore(p.layout)).map((p) => p.index);
+  return stray.length < pages.length ? stray.reduce(removePage, detected) : detected;
+}
+
 /** Show `source` as a score: from `cache` when it was made by this detection code, else scanned now (and cached). */
 async function analyze(source: Source, cache?: ScanCache) {
   const mine = ++run;
@@ -618,29 +640,31 @@ async function analyze(source: Source, cache?: ScanCache) {
   }
   state.sha256 = sha256;
   state.detected = buildDocument(name, sha256, scanned);
+  state.start = withoutStrayPages(state.detected, scanned);
   // The library keeps the files (so the score can be opened again) and the work on them.
   const entry = await library.get(sha256);
   if (mine !== run) return;
-  const draft = entry?.doc ?? null;
+  // A stored detection with no work on it (as kept before pages were checked) starts like a new scan.
+  const draft = entry?.doc && JSON.stringify(entry.doc) !== JSON.stringify(state.detected) ? entry.doc : null;
   const now = Date.now();
   const stored: LibraryEntry = entry
     ? { ...entry, updated: now, files: entry.files.length ? entry.files : filesOf(source) }
     : { id: sha256, name, kind: source.kind, files: filesOf(source), doc: null, added: now, updated: now };
   if (cover) stored.cover = cover;
   // The detected layout is already work worth keeping (and moving to another device).
-  stored.doc = draft ?? state.detected;
+  stored.doc = draft ?? state.start;
   if (!cached) stored.scan = { version, pages: toCache };
   // Without room for the page images, the files and the work are still kept.
   const kept = (await library.put(stored)) || (!cached && (await library.put({ ...stored, scan: undefined })));
   if (mine !== run) return;
   // Only work beyond the detection counts as a draft to tell about.
-  ui.draftNote.hidden = !draft || JSON.stringify(draft) === JSON.stringify(state.detected);
+  ui.draftNote.hidden = !draft || JSON.stringify(draft) === JSON.stringify(state.start);
   ui.source.textContent = name;
   ui.saveNote.textContent = kept || source.kind === "sample" ? "" : messages.cannotKeep;
   setReadStatus("");
   ui.readWarnings.hidden = true;
   ui.summary.hidden = false;
-  commit(draft ?? state.detected, false);
+  commit(draft ?? state.start, false);
   setStatus("");
   void renderLibrary();
   // A finished scan opens its score; one finished while the viewer went elsewhere waits in the list.
@@ -687,6 +711,12 @@ async function read(pages?: number[], layer: ReadLayer = "structure") {
         label = `${line} `;
         done = share;
         showReading();
+      },
+      leaveOut: (page) => {
+        const doc = state.doc!;
+        if (measures(doc).every((m) => m.region?.page === page)) return;
+        state.notScore.add(page);
+        restructure(removePage(doc, page), messages.pageRemoved(page + 1));
       },
       text: messages,
     },
@@ -1291,7 +1321,7 @@ ui.discardDraft.addEventListener("click", () => {
   editor.close();
   state.undo = [];
   ui.undoBar.hidden = true;
-  if (state.detected) commit(state.detected, false);
+  if (state.start) commit(state.start, false);
 });
 ui.undo.addEventListener("click", undo);
 ui.clearScans.addEventListener("click", async () => {

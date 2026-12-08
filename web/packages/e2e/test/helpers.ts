@@ -33,6 +33,8 @@ export interface FakeClaude {
   truth: unknown;
   /** Reject the n-th request (1-based, reading and tab requests counted together) with this error code. */
   errors?: Record<number, string>;
+  /** Find no score in a reading request that lists any of these measures (answer {"score": false}). */
+  notScore?: string[];
   /** Milliseconds each answer takes (default 100); a request can be stopped meanwhile. */
   delay?: number;
   /** What a save does: keep the file (default) or be declined by the viewer. */
@@ -92,7 +94,7 @@ export async function openPage(browser: Browser, options: OpenOptions = {}): Pro
  */
 function fakeClaude(configJson: string) {
   // The truth is untyped JSON, as before.
-  const { truth, errors = {}, delay = 100, save = "keep" } = JSON.parse(configJson);
+  const { truth, errors = {}, notScore = [], delay = 100, save = "keep" } = JSON.parse(configJson);
   const all = truth.sections.flatMap((s: { label?: string; measures: Record<string, unknown>[] }) =>
     s.measures.map((m, i) => ({ m, label: i === 0 ? s.label : undefined })),
   );
@@ -133,6 +135,7 @@ function fakeClaude(configJson: string) {
       const ids = [...prompt.matchAll(/measures ([m\d, ]+) \(left/g)].flatMap((x) => x[1]!.split(", "));
       calls.push({ ids, images: opts.images?.length ?? 0, header: prompt.includes('"header"') });
       await answerAfter(opts.signal);
+      if (ids.some((id) => notScore.includes(id))) return { score: false };
       const measures = all
         .filter(({ m }: { m: { id: string } }) => ids.includes(m.id))
         .map(({ m, label }: { m: Record<string, unknown>; label?: string }) => {

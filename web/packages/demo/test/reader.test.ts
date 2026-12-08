@@ -38,8 +38,11 @@ interface Asked {
   ids: string[];
 }
 
-/** A sample keeping each request; it fails the requests numbered in `failures` (from 1) with their code. */
-function recordingSample(failures: Record<number, string> = {}, maxCount = 20) {
+/**
+ * A sample keeping each request; it fails the requests numbered in `failures`
+ * (from 1) with their code, and gives the requests numbered in `answers` theirs.
+ */
+function recordingSample(failures: Record<number, string> = {}, maxCount = 20, answers: Record<number, unknown> = {}) {
   const asked: Asked[] = [];
   const sample: Sample = {
     limits: async () => ({ images: { maxCount } }),
@@ -47,14 +50,14 @@ function recordingSample(failures: Record<number, string> = {}, maxCount = 20) {
       asked.push({ images: options?.images?.length ?? 0, ids: [...input.matchAll(/^- Image \d+: measures (.*) \(left to right\)$/gm)].flatMap((l) => l[1]!.split(", ")) });
       const code = failures[asked.length];
       if (code) throw { code, message: code };
-      return { measures: [] } as T;
+      return (answers[asked.length] ?? { measures: [] }) as T;
     },
   };
   return { sample, asked };
 }
 
-/** A host over `doc` that keeps what was committed. */
-function hostOf(doc: GtsDocument) {
+/** A host over `doc` that keeps what was committed and the pages left out. */
+function hostOf(doc: GtsDocument, leftOut: number[] = []) {
   let current = doc;
   const host: ReaderHost = {
     doc: () => current,
@@ -63,7 +66,8 @@ function hostOf(doc: GtsDocument) {
     },
     pageImage: () => ({ blob: new Blob([]), width: 1000, height: 1400 }),
     progress: () => undefined,
-    text: { readingPage: () => "", pageUnreadable: (page, code) => `p${page} ${code}` },
+    leaveOut: (page) => leftOut.push(page),
+    text: { readingPage: () => "", pageUnreadable: (page, code) => `p${page} ${code}`, pageNotScore: (page) => `p${page} not a score` },
   };
   return host;
 }
@@ -72,8 +76,8 @@ function hostOf(doc: GtsDocument) {
 const fakeCut = async (_page: unknown, crops: readonly unknown[], header = false) =>
   Array.from({ length: crops.length + (header ? 1 : 0) }, () => new Blob([]));
 
-const read = (sample: Sample, doc: GtsDocument, pages: number[], layer: ReadLayer, signal = new AbortController().signal) =>
-  readPages(sample, hostOf(doc), pages, signal, layer, fakeCut);
+const read = (sample: Sample, doc: GtsDocument, pages: number[], layer: ReadLayer, signal = new AbortController().signal, leftOut: number[] = []) =>
+  readPages(sample, hostOf(doc, leftOut), pages, signal, layer, fakeCut);
 
 describe("readPages requests", () => {
   it("If the tab is read it should send one system per request, so a page of tab is never cut off at the token cap", async () => {
@@ -103,6 +107,22 @@ describe("readPages requests", () => {
       asked.map((a) => a.images),
       [3, 3],
     );
+  });
+
+  it("If Claude finds no score on a page it should leave the page out, send none of its other requests, and read on", async () => {
+    const { sample, asked } = recordingSample({}, 3, { 1: { score: false } });
+    const leftOut: number[] = [];
+    const result = await read(sample, layoutDoc([5, 2], 1), [0, 1], "structure", undefined, leftOut);
+    assert.deepEqual(
+      asked.map((a) => a.ids),
+      [
+        ["m1", "m2"],
+        ["m6", "m7"],
+      ],
+    );
+    assert.deepEqual(leftOut, [0]);
+    assert.equal(result.error, undefined);
+    assert.ok(result.warnings.includes("p1 not a score"));
   });
 
   it("If one tab request is cut off it should warn about that page and still read the other systems", async () => {

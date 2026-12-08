@@ -42,8 +42,10 @@ export interface ReaderHost {
   pageImage(page: number): { blob: Blob; width: number; height: number } | undefined;
   /** What is being read, and the share of the work done before it (0 to 1). */
   progress(text: string, done: number): void;
+  /** Leave a page Claude found no score on out of the score. */
+  leaveOut(page: number): void;
   /** The progress and warning words, in the page's language. */
-  text: Pick<Messages, "readingPage" | "pageUnreadable">;
+  text: Pick<Messages, "readingPage" | "pageUnreadable" | "pageNotScore">;
 }
 
 export const TAG_COLOR = "#d0167a";
@@ -141,7 +143,8 @@ export type SystemCutter = typeof systemImages;
 /**
  * Read the given pages in order; each finished request is committed at once.
  * Every request is billed on the API, so how pages are split into requests
- * is part of the contract (see ADR-012 and test/reader.test.ts).
+ * is part of the contract (see ADR-012 and test/reader.test.ts). A page
+ * Claude finds no score on is left out, and the rest of it is not sent.
  */
 export async function readPages(
   sample: Sample,
@@ -181,6 +184,11 @@ export async function readPages(
         const prompt = pagePrompt(chunk, { header: first });
         const answer = await sample.json(prompt, { images, signal });
         const reading = parseReading(answer, ids);
+        if (reading.notScore) {
+          host.leaveOut(page);
+          warnings.push(host.text.pageNotScore(page + 1));
+          break;
+        }
         warnings.push(...reading.warnings.map((w) => `p${page + 1} ${w}`));
         host.commit(applyReading(host.doc(), reading));
       } catch (e) {

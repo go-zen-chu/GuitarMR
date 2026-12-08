@@ -291,6 +291,13 @@ back empty, while Claude Code reading the same scan did well. Looking at
   rather than a page, and Claude looks at one line of TAB at a time. The
   images are not sent more often than before; only the instruction (about
   1.5k input tokens, about $0.006) is repeated per system.
+- **A page that is not a score**: the structure instruction lets Claude
+  answer `{"score": false}` when the images show no score (a table of
+  chord diagrams detection took for systems, lyrics, a cover). The page
+  is left out of the score and its remaining structure requests are not
+  sent; its tab is never asked for. The few lines in the instruction
+  cost a few input tokens per request, and a page of chord diagrams no
+  longer costs a full answer that the checks then flag.
 - **Failures**: a reply stopped at the cap fails as `truncated`, a page
   warning, and the reading goes on. A billed failure (`truncated`,
   `refused`, `invalid_json`) is never asked again automatically: asking

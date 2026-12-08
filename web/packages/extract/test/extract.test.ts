@@ -158,6 +158,13 @@ describe("checking answers", () => {
     assert.ok(reading.warnings.some((w) => w.includes("H7")));
   });
 
+  it("If Claude finds no score in the images it should read nothing and warn of no missing measure", () => {
+    assert.match(pagePrompt([], { header: false }), /show\s+no guitar score at all, reply with only \{"score": false\}/);
+    assert.deepEqual(parseReading({ score: false }, ids), { notScore: true, measures: [], warnings: [] });
+    // Only an explicit false counts: anything else is an ordinary answer.
+    assert.equal(parseReading({ score: true, measures: [{ id: "m1", chords: [] }] }, ids).notScore, undefined);
+  });
+
   it("If the header names the feel it should keep 8 or 16 and drop anything else", () => {
     assert.equal(parseReading({ header: { beat: 16 }, measures: [] }, []).header?.beat, 16);
     assert.equal(parseReading({ header: { beat: 12, key: "C" }, measures: [] }, []).header?.beat, undefined);

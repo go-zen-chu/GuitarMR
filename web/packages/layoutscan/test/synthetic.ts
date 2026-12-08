@@ -115,10 +115,11 @@ export function standardPage(withStaff = true, gap = 16): { page: RgbaImage; spe
 
 /**
  * A chord chart: rows of chord diagrams drawn sideways (six strings as
- * horizontal lines, frets as vertical ones), with blank space between the
- * diagrams. The strings of a row line up like a TAB's lines.
+ * horizontal lines, frets as vertical ones), `gap` line spacings apart.
+ * The strings of a row line up like a TAB's lines; with no gap (a table
+ * of diagrams) they run on like one.
  */
-export function chordChartPage(): RgbaImage {
+export function chordChartPage(gap = 6): RgbaImage {
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = `rgb(${PAPER}, ${PAPER}, ${PAPER})`;
@@ -126,7 +127,7 @@ export function chordChartPage(): RgbaImage {
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
   const diagramWidth = 4 * 4 * SPACING;
-  const pitch = diagramWidth + 6 * SPACING;
+  const pitch = diagramWidth + gap * SPACING;
   for (let row = 0; row < 4; row++) {
     const top = 500 + row * 600;
     for (let x0 = 300; x0 + diagramWidth <= 1800; x0 += pitch) {
