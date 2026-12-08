@@ -25,8 +25,9 @@ pnpm --filter @guitarmr/layoutscan layoutscan path/to/song.pdf --debug-dir debug
 - `--debug-dir` writes one image per page: staff extents in blue, measure
   regions (as stored in the gts file) in red with their number in the
   system. Check these to review the result at a glance.
-- Pages without any staff system (e.g. a printed lyrics/chord sheet) are
-  logged as a warning and skipped. If no page has a system, nothing is
+- Pages without any staff system (e.g. a printed lyrics/chord sheet), and
+  pages that do not look like a score (step 9), are logged as a warning
+  and skipped. If no page has a system, nothing is
   written and the exit code is 1.
 - `-v` logs the detected bar line positions per system.
 
@@ -66,6 +67,13 @@ pnpm --filter @guitarmr/layoutscan layoutscan path/to/song.pdf --debug-dir debug
    each system owns a band that also covers its chord names above and its
    rhythm/lyrics below (the gap between systems is split 35/65 in favor of
    the lower system).
+9. **Is it a score?** (`looksLikeScore`): when the median distance
+   between neighboring bar lines on a page is under 6 TAB line spacings,
+   the page is not part of the score. A table of chord diagrams drawn
+   sideways side by side keeps its strings ruled across like a TAB (step
+   5 lets it through) and makes a bar line of every fret, while a
+   measure holds a few beats. The page keeps its systems; the app leaves
+   it out of the score and can bring it back.
 
 Rendering plus detection takes about 2 s per page in Node.
 

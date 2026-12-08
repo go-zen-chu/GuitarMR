@@ -204,6 +204,7 @@ const JA = {
   checksTitle: (n: number) => `チェックで見つかったこと（${n} 件）`,
   noSystemsPhoto: "段が見つからないためスキップしました（TAB譜の6本線が写っているか、ぶれていないか確かめてください）",
   noSystemsPage: "段が見つからないためスキップしました（歌詞だけのページなど）",
+  notScorePage: "楽譜ではなさそうなので外しました（コード表など）",
   paper: "用紙",
   paperFound: "切り出して補正",
   paperMissing: "見つからず全体を補正",
@@ -297,6 +298,7 @@ const JA = {
     `p${page}: ${
       code === "invalid_json" ? "答えを読み取れませんでした" : code === "truncated" ? "答えが長すぎて途中で切れました" : "このページは読めませんでした"
     }（${code}）`,
+  pageNotScore: (page: number) => `p${page}: 楽譜ではなさそうなので外しました（「このページを戻す」で戻せます）`,
   readSpent: (requests: number, inputTokens: number, outputTokens: number, usd?: number) =>
     `（API ${requests} 回・入力 ${kTokens(inputTokens)}・出力 ${kTokens(outputTokens)} トークン${usd === undefined ? "" : `、約 $${usd.toFixed(2)}`}）`,
   // Photo tray
@@ -429,6 +431,7 @@ const EN: Messages = {
   checksTitle: (n) => `Found by the checks (${n})`,
   noSystemsPhoto: "Skipped: no systems found (check that the six tab lines are in the photo and not blurred)",
   noSystemsPage: "Skipped: no systems found (a lyrics-only page, for example)",
+  notScorePage: "Left out: it does not look like part of the score (a chord chart, for example)",
   paper: "Paper",
   paperFound: "cut out and corrected",
   paperMissing: "not found, whole photo corrected",
@@ -518,6 +521,7 @@ const EN: Messages = {
     `p${page}: ${
       code === "invalid_json" ? "could not make out the answer" : code === "truncated" ? "the answer ran too long and was cut off" : "this page could not be read"
     } (${code})`,
+  pageNotScore: (page) => `p${page}: left out, it does not look like part of the score ("Bring this page back" undoes it)`,
   readSpent: (requests, inputTokens, outputTokens, usd) =>
     ` (API: ${requests} ${requests === 1 ? "request" : "requests"}, ${kTokens(inputTokens)} in / ${kTokens(outputTokens)} out tokens${usd === undefined ? "" : `, about $${usd.toFixed(2)}`})`,
   analysePhotos: (n) => `Analyse these ${n} ${n === 1 ? "photo" : "photos"}`,

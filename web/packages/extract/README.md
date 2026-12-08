@@ -14,12 +14,16 @@ and the image cutting are left to the caller (the phone page in
   way for the review editor.
 - `prompt.ts`: the instruction for one page: what the images are (system
   crops with a strip of measure-id tags above, and the page top for the
-  header on the first page), what to read, and the JSON to answer with.
+  header on the first page), what to read, and the JSON to answer with;
+  `{"score": false}` when the images show no score at all (a table of
+  chord diagrams taken for systems, lyrics, a cover).
 - `reading.ts`: checks an answer field by field against the gts rules
   (invalid parts are dropped and listed as warnings, never guessed) and
   merges it: structure and chords replaced, `review.status` set to `auto`,
   or `needs-attention` below 0.7 confidence or with a note; the layers are
-  listed in `meta.layers` once every measure has been read.
+  listed in `meta.layers` once every measure has been read. An answer of
+  `{"score": false}` reads nothing (`notScore`); the reader leaves the
+  page out.
 - `edit.ts`: review edits as pure functions (update a measure, start a
   section at a measure, review counts).
 - `tab.ts`: the tab layer, read after structure and chords from the same

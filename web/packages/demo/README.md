@@ -40,7 +40,14 @@ are behind the gear (ADR-009 amendment 2026-11-02). The screen is kept in the UR
    bar line is splits it, "次の小節とつなげる" joins it with its neighbor
    in the system, "この小節を消す" deletes it; a page that is not part of
    the score (a chord chart, a cover) is left out with "このページを外す"
-   on its card and brought back with "このページを戻す". Measures are
+   on its card and brought back with "このページを戻す". Pages are also
+   left out on their own, with "楽譜ではなさそうなので外しました" on the
+   card: when the scan opens, a page whose systems do not look like a
+   score's (`looksLikeScore` in `@guitarmr/layoutscan`: a table of chord
+   diagrams, whose frets became bar lines and whose measures all failed
+   the width check), unless it is the only page; and while reading, a
+   page where Claude finds no score (`{"score": false}`), whose remaining
+   requests are then not sent. Measures are
    numbered in order again after each of these, what was read inside a
    changed measure is dropped (read it again). "元に戻す" undoes these
    and the fields typed in the sheet one by one (`@guitarmr/extract`

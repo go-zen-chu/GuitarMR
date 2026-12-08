@@ -57,6 +57,24 @@ describe("reading with Claude, when things go wrong or are redone", { timeout: 3
     assert.deepEqual(errors, []);
   });
 
+  it("If Claude finds no score on a page it should leave the page out, say so, and finish the rest", async () => {
+    const { page, errors } = await open({ notScore: ["m9"] });
+    await page.click("#read");
+    await readEnded(page);
+    assert.match((await page.locator("#read-status").textContent())!, /読み終わりました/);
+    assert.match((await page.locator("#read-warnings").textContent())!, /p2: 楽譜ではなさそうなので外しました/);
+    const card = page.locator('.page[data-page="1"]');
+    assert.equal(await card.evaluate((li) => li.classList.contains("excluded")), true);
+    assert.equal(await card.locator(".page-note").isVisible(), true);
+    const doc = await docOf(page);
+    assert.deepEqual(
+      doc.sections.flatMap((s) => s.measures).map((m) => m.review?.status),
+      ["auto", "auto", "needs-attention", "auto", "auto", "auto", "auto", "auto"],
+    );
+    assert.equal(await page.locator("#read").isVisible(), false);
+    assert.deepEqual(errors, []);
+  });
+
   it("If Claude's usage limit is hit it should say to wait, and reading again should finish", async () => {
     const { page, errors } = await open({ errors: { 2: "rate_limited" } });
     await page.click("#read");

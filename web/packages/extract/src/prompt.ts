@@ -98,8 +98,13 @@ For every listed measure, read what is written in or above it:
 ${ANNOTATIONS} A sign asked for above that is written in colored pen (such as
 "x3" at a repeat) still counts. Do not guess content that is not written.${header}
 
-Reply with only JSON, no prose, in this shape (one entry per listed id, in
-order; leave out fields that do not apply):
+Layout detection can take something else for systems, such as a table of
+chord diagrams drawn sideways (their strings look like TAB lines, their
+frets like bar lines), a page of lyrics or a cover. If these images show
+no guitar score at all, reply with only {"score": false} and nothing else.
+
+Otherwise reply with only JSON, no prose, in this shape (one entry per
+listed id, in order; leave out fields that do not apply):
 {${options.header ? `"header": {"title": "...", "key": "Am", "capo": 2, "tempo": 72, "timeSignature": "4/4"}, ` : ""}"measures": [
   {"id": "m1", "chords": [{"symbol": "Am", "beat": 1}, {"symbol": "E7", "beat": 3}], "section": "A", "barStart": "repeat-start", "confidence": 0.9},
   {"id": "m2", "chords": [], "simile": 1, "confidence": 0.8, "note": "..."}

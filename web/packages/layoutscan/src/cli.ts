@@ -6,7 +6,7 @@ import { basename, dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { createCanvas } from "@napi-rs/canvas";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import { analyzePage, measureSpans, uprightImage } from "./detect.ts";
+import { analyzePage, looksLikeScore, measureSpans, uprightImage } from "./detect.ts";
 import { type ScannedPage, buildDocument } from "./gts.ts";
 import { drawOverlay } from "./overlay.ts";
 import { renderPages, sha256Hex } from "./pdf.ts";
@@ -16,8 +16,9 @@ const USAGE = `usage: layoutscan <pdf> [-o <out.gts.json>] [--debug-dir <dir>] [
 Detect page orientation, systems and measures of a scanned guitar score PDF
 and write the layout layer of a gts file (default: <name>.gts.json next to
 the PDF). --debug-dir writes one overlay image per page: systems in blue,
-measure regions in red. Pages without staff systems are skipped with a
-warning; if no page has any, nothing is written and the exit code is 1.`;
+measure regions in red. Pages without staff systems, and pages whose
+systems do not look like a score's (a table of chord diagrams), are skipped
+with a warning; if no page is left, nothing is written and the exit code is 1.`;
 
 const log = (level: string, message: string) => process.stderr.write(`${level} ${message}\n`);
 
@@ -62,6 +63,10 @@ export async function main(argv: string[]): Promise<number> {
     const layout = analyzePage(image);
     if (layout.systems.length === 0) {
       log("WARNING", `page index ${index}: no staff systems found, skipped`);
+      continue;
+    }
+    if (!looksLikeScore(layout)) {
+      log("WARNING", `page index ${index}: bar lines too close together for a score (a chord chart?), skipped`);
       continue;
     }
     const counts = layout.systems.map((s) => measureSpans(s).length);

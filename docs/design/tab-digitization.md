@@ -187,7 +187,13 @@ PDF ──▶ 1. rasterize + orient ──▶ 2. layout ──▶ 3. content ─
    [`web/packages/layoutscan`](../../web/packages/layoutscan/README.md).
    A page where no system is found (e.g. a printed chord-over-lyrics sheet)
    is logged as a warning with its page index and skipped: it is left out
-   of `source.pages` and the rest of the PDF is processed normally.
+   of `source.pages` and the rest of the PDF is processed normally. A page
+   whose systems do not look like a score's (the median distance between
+   bar lines under 6 TAB line spacings: a table of chord diagrams drawn
+   sideways side by side, every fret taken for a bar line) is left out
+   the same way (`looksLikeScore`); the app keeps its detected measures
+   so it can be brought back by hand. Claude, reading a page, can also
+   answer that it shows no score, and the page is left out then.
 3. **Content** (multimodal LLM): one step per layer (`structure`,
    `chords`, `tab`). Handwritten OMR engines (e.g. Audiveris) target
    printed standard notation and do not read handwritten TAB, which is why

@@ -753,6 +753,29 @@ export function staffBreaks(ink: Plane, staff: Staff): number {
 /** Above this share of breaks (see staffBreaks) a group of lines is not a TAB. */
 export const MAX_STAFF_BREAKS = 0.1;
 
+/**
+ * Below this median distance between neighboring bar lines, in TAB line
+ * spacings, a page's systems are not a score's (see looksLikeScore).
+ */
+export const MIN_BAR_DISTANCE = 6;
+
+/**
+ * Whether the systems found on a page look like a score's. A table of chord
+ * diagrams drawn sideways with little or no space between them keeps its
+ * strings ruled across like a TAB (staffBreaks lets it through), and every
+ * fret becomes a bar line a few line spacings from the next, while a
+ * measure holds a few beats and is many spacings wide. Such a page is
+ * still returned by analyzePage, so it can be brought back by hand.
+ */
+export function looksLikeScore(layout: PageLayout): boolean {
+  const distances = layout.systems.flatMap((system) => {
+    const s = systemSpacing(system);
+    const bounds = [systemLeft(system), ...system.barlines, systemRight(system)].sort((a, b) => a - b);
+    return diff(bounds).map((d) => d / s);
+  });
+  return distances.length === 0 || median(distances) >= MIN_BAR_DISTANCE;
+}
+
 function detectUpright(mask: Plane) {
   const found = buildSystems(groupStaves(findLines(horizontalLines(mask), mask)));
   return { ...found, systems: found.systems.filter((s) => staffBreaks(mask, s.tab) <= MAX_STAFF_BREAKS) };
