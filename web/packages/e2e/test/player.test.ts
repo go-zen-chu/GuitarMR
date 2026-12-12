@@ -237,7 +237,7 @@ describe("play view", { timeout: 180_000 }, () => {
     assert.equal((await currentMarks(page)).k, second - 1);
     assert.equal(await page.locator("#player-bars .bar.picked").first().getAttribute("data-k"), String(second - 1));
 
-    // Closing the details, then 解説 off: nothing extra is left; the choice is remembered.
+    // Closing the details, then 解説 ("Explain") off: nothing extra is left; the choice is remembered.
     await page.click("#player-detail-close");
     assert.equal(await page.locator("#player-detail").isVisible(), false);
     assert.equal(await page.locator("#player-bars .bar.picked").count(), 0);
