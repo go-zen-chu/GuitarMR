@@ -6,33 +6,32 @@
 #   environment: the only place the release key is available (environment
 #   secrets limited to main). release then publishes it as a GitHub Release
 #   (vX.Y.N), which Obtainium tracks with default settings.
-# - PRs: the preview APK (xyz.amasuda.tky.preview), signed with the preview key
-#   (repository secrets TKY_PREVIEW_KEYSTORE_*), is published as a prerelease
-#   "tky preview X.Y.N (PR #N)" tagged vX.Y.N-prN (its versionName), one per PR
-#   (the older one is replaced), so Obtainium can install it with prereleases
-#   turned on. Closing the PR removes its prereleases.
+# - preview-release (the release train, every merged PR): the preview APK
+#   (xyz.amasuda.tky.preview), signed with the preview key (repository secrets
+#   TKY_PREVIEW_KEYSTORE_*), is published as a prerelease "tky preview X.Y.N"
+#   tagged vX.Y.N-preview (its versionName), so Obtainium can install it with
+#   prereleases turned on. Only the newest few are kept.
+# - PRs: tests, lint and the preview APK as a workflow artifact; nothing is published.
 #
 # Every signed APK is checked against its key's certificate before it is published.
 name: android
 
 on:
+  # Not filtered by path: the rulesets require build, which would never report
+  # on a PR (or on the release PR's head commit) left out by a filter. The
+  # changes job decides instead.
   push:
-    branches: [main]
-    paths: ["android/**", "web/**", "schemas/**", ".github/workflows/android.yml", ".github/actions/prepare-android/**"]
-  # Not filtered by path: the ruleset on main requires build, which would never
-  # report on a PR left out by a filter. The changes job decides instead.
+    branches: [main, preview-release]
   pull_request:
-    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # A closed PR's github.ref is the base branch, so PRs are grouped by number
-  # to keep their cleanup from cancelling main's release run.
   group: android-${{ github.event_name == 'pull_request' && format('pr{0}', github.event.number) || github.ref }}
-  # A main run is never cut off mid-release.
+  # A branch run is never cut off mid-release; while one runs, only the newest
+  # waiting push is kept, so a burst of merges publishes one preview.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -41,10 +40,9 @@ env:
   TKY_PREVIEW_CERT_SHA256: f2df2f0ebd9388502505b473f8161b150be8bae9dd1dabb506901b9f450026b3
 
 jobs:
-  # Whether a PR touches what build covers (the paths of the push filter).
-  # A build skipped by its condition counts as passing for the required check.
+  # Whether the change touches what build covers. A build skipped by its
+  # condition counts as passing for the required check.
   changes:
-    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -55,11 +53,12 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
-      # A PR is checked out as its merge commit, whose first parent is the base branch.
+      # A PR is checked out as its merge commit, whose first parent is the base
+      # branch; a push to main or preview-release is a PR's merge commit too.
       - name: Look for changes to the app
         id: diff
         run: |
-          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]] ||
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]] ||
             git diff --name-only HEAD^1 HEAD |
             grep -qE '^(android|web|schemas)/|^\.github/(workflows/android\.yml|actions/prepare-android/)'; then
             echo "app=true" >> "$GITHUB_OUTPUT"
@@ -80,7 +79,7 @@ jobs:
       PREVIEW_KEYSTORE_BASE64: ${{ secrets.TKY_PREVIEW_KEYSTORE_BASE64 }}
       TKY_PREVIEW_KEYSTORE_PASSWORD: ${{ secrets.TKY_PREVIEW_KEYSTORE_PASSWORD }}
       TKY_VERSION_CODE: ${{ github.run_number }}
-      TKY_PREVIEW_LABEL: ${{ github.event_name == 'pull_request' && format('pr{0}', github.event.number) || github.ref_name }}
+      TKY_PREVIEW_LABEL: ${{ github.event_name == 'pull_request' && format('pr{0}', github.event.number) || (github.ref_name == 'preview-release' && 'preview') || github.ref_name }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -198,16 +197,18 @@ jobs:
           gh release create "v$VERSION" dist/*.apk -R "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "tky $VERSION" --generate-notes --latest
 
-  # A PR's preview as a prerelease for Obtainium; only the newest one per PR is kept.
+  # The release train's preview as a prerelease for Obtainium; the newest few are kept.
   preview:
     needs: build
     if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/preview-release' &&
       needs.build.outputs.signed == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      KEEP: 3
     steps:
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
@@ -217,31 +218,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
-          PR: ${{ github.event.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           # The tag is the preview app's versionName, which Obtainium compares with the installed one.
-          tag="v$VERSION-pr$PR"
-          printf 'Preview build of #%s (%s) at %s.\n\nInstall with Obtainium (prereleases on) or download the APK below.\n' \
-            "$PR" "$PR_TITLE" "${HEAD_SHA:0:7}" > notes.md
+          tag="v$VERSION-preview"
+          previous=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName -q '.[].tagName' |
+            grep -E '^v[0-9.]+-preview$' | head -n1 || true)
+          printf 'Preview build of preview-release at %s.\n\nInstall with Obtainium (prereleases on) or download the APK below.\n' \
+            "${GITHUB_SHA:0:7}" > notes.md
           gh release create "$tag" dist/*.apk -R "$GITHUB_REPOSITORY" \
-            --target "$HEAD_SHA" --title "tky preview $VERSION (PR #$PR)" --notes-file notes.md --prerelease
+            --target "$GITHUB_SHA" --title "tky preview $VERSION" --notes-file notes.md --prerelease \
+            --generate-notes ${previous:+--notes-start-tag "$previous"}
           gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName -q '.[].tagName' |
-            grep -E "^v[0-9.]+-pr$PR\$" | grep -vxF "$tag" |
-            xargs -r -n1 gh release delete -R "$GITHUB_REPOSITORY" --yes --cleanup-tag
-
-  cleanup:
-    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - name: Remove the PR's preview prereleases
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.number }}
-        run: |
-          gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName -q '.[].tagName' |
-            grep -E "^v[0-9.]+-pr$PR\$" |
+            grep -E '^v[0-9.]+-preview$' | tail -n +$((KEEP + 1)) |
             xargs -r -n1 gh release delete -R "$GITHUB_REPOSITORY" --yes --cleanup-tag

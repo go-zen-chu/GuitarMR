@@ -2,11 +2,11 @@
 
 **tky**: a single HTML file that digitizes a scanned guitar score on a
 phone, as the first step toward the phone/tablet PWA (ADR-009). It opens on
-the home screen (ホーム) with the score list (楽譜一覧) in it; scanning is
-the other tab (スキャン), a finished scan opens its score, and the settings
+the home screen (ホーム, "Home") with the score list (楽譜一覧, "Scores") in it; scanning is
+the other tab (スキャン, "Scan"), a finished scan opens its score, and the settings
 are behind the gear (ADR-009 amendment 2026-11-02). The screen is kept in the URL hash (`src/router.ts`).
 
-1. Pick a scanned PDF, or take photos of the pages ("カメラで撮る", one
+1. Pick a scanned PDF, or take photos of the pages ("カメラで撮る", "Take photos"; one
    photo per page; several photos can also be picked at once). Photos
    wait in a tray where they are put in page order, then are analyzed
    together. Every PDF page is rendered with pdf.js, every photo decoded
@@ -16,7 +16,7 @@ are behind the gear (ADR-009 amendment 2026-11-02). The screen is kept in the UR
    orientation, systems and measures give the `layout` layer. Photo pages
    show the original photo with the sheet's outline under the corrected
    page.
-2. "読み取る" sends one image per system (with measure-id tags) to Claude
+2. "読み取る" ("Read") sends one image per system (with measure-id tags) to Claude
    on the viewer's own claude.ai account, one request per page, and fills
    the `structure` and `chords` layers (`@guitarmr/extract`). The PDF
    itself (or the photo) is never sent; for photos the images are cut
@@ -26,7 +26,7 @@ are behind the gear (ADR-009 amendment 2026-11-02). The screen is kept in the UR
    network error). In the Android app, API answers that will not pass by
    waiting are told apart (`src/api-sample.ts`): a credit balance too low,
    a model the key cannot use (404), any other refused request.
-   Once chords and structure are read, "TAB（リズム・フレット）を読む"
+   Once chords and structure are read, "TAB（リズム・フレット）を読む" ("Read the tab (rhythm and frets)")
    reads the tab layer the same way (one tab line per measure, see
    `@guitarmr/extract`); measures whose beats do not add up or whose notes
    cannot be played are marked for review.
@@ -35,13 +35,13 @@ are behind the gear (ADR-009 amendment 2026-11-02). The screen is kept in the UR
    measure opens an editor with the measure image, chords, section start,
    bar lines and signs, the tab as a tab line with a running beat total,
    and what the checks found about the measure; "確認済みにして次へ"
-   marks it reviewed. Where detection drew the measures wrong, the editor
-   fixes them: "2つに分ける" then a tap on the measure image where the
-   bar line is splits it, "次の小節とつなげる" joins it with its neighbor
-   in the system, "この小節を消す" deletes it; a page that is not part of
+   ("Mark reviewed and go to the next") marks it reviewed. Where detection drew the measures wrong, the editor
+   fixes them: "2つに分ける" ("Split in two") then a tap on the measure image where the
+   bar line is splits it, "次の小節とつなげる" ("Join with the next measure") joins it with its neighbor
+   in the system, "この小節を消す" ("Delete this measure") deletes it; a page that is not part of
    the score (a chord chart, a cover) is left out with "このページを外す"
-   on its card and brought back with "このページを戻す". Pages are also
-   left out on their own, with "楽譜ではなさそうなので外しました" on the
+   ("Leave this page out") on its card and brought back with "このページを戻す" ("Bring this page back"). Pages are also
+   left out on their own, with "楽譜ではなさそうなので外しました" ("Left out: this does not look like a score") on the
    card: when the scan opens, a page whose systems do not look like a
    score's (`looksLikeScore` in `@guitarmr/layoutscan`: a table of chord
    diagrams, whose frets became bar lines and whose measures all failed
@@ -49,7 +49,7 @@ are behind the gear (ADR-009 amendment 2026-11-02). The screen is kept in the UR
    page where Claude finds no score (`{"score": false}`), whose remaining
    requests are then not sent. Measures are
    numbered in order again after each of these, what was read inside a
-   changed measure is dropped (read it again). "元に戻す" undoes these
+   changed measure is dropped (read it again). "元に戻す" ("Undo") undoes these
    and the fields typed in the sheet one by one (`@guitarmr/extract`
    edit.ts): in the notice at the top right after a change, in the
    sheet's head, and next to the review counts (also Ctrl/⌘+Z outside a
@@ -66,11 +66,11 @@ are behind the gear (ADR-009 amendment 2026-11-02). The screen is kept in the UR
    (the upright page images as JPEG and what detection found, `scan` in
    the entry), so it opens again without scanning; a scan made by other
    detection code (the page names it by a hash of the detection scripts)
-   is not used, and the score scans again. "スキャンし直す" on the score
-   scans its files anew, and "キャッシュを消す" in the settings drops
+   is not used, and the score scans again. "スキャンし直す" ("Scan again") on the score
+   scans its files anew, and "キャッシュを消す" ("Clear the cache") in the settings drops
    every stored scan; the work on a score stays either way. The scan is
    neither exported nor taken from an import. Nothing in it leaves the device. A saved gts
-   file can also be opened again to continue. "別の端末へ引っ越す" writes
+   file can also be opened again to continue. "別の端末へ引っ越す" ("Move to another device") writes
    the whole library to one `guitarmr-library-<date>.jsonl` file and
    takes such a file in on the new device (`src/transfer.ts`): the work
    on every score comes first and the PDFs and photos last, in chunks
@@ -94,18 +94,18 @@ are behind the gear (ADR-009 amendment 2026-11-02). The screen is kept in the UR
    shrinks long names as a whole, so chords and lyrics stay level across
    a row for the eye to follow. A score with tab shows it on six lines
    under the chords, each fret placed by its time in the measure
-   (`tabBeats` in `@guitarmr/gts`); 表示 picks コード＋TAB, コード or TAB
-   alone (remembered per device). 解説 (remembered per device) adds each
+   (`tabBeats` in `@guitarmr/gts`); 表示 ("View") picks コード＋TAB (chords and tab), コード (chords) or TAB
+   alone (remembered per device). 解説 ("Explain", remembered per device) adds each
    chord's degree in the key under its name and a foldable panel
    (`src/explain.ts`) with the song's most telling progressions (ツーファイブ
-   ワン, カデンツ, 王道・小室・カノン進行, secondary dominants, sus4
+   ワン (ii–V–I), カデンツ (cadences), 王道・小室・カノン進行 (the "royal road", Komuro and Canon progressions), secondary dominants, sus4
    resolutions…), what each does and where it is played; tapping one marks
    its measures and goes there. `songKey` and `progressions` in
    `@guitarmr/gts` do the analysis (the key as written, else estimated
    from the chords). A gts file
    can be opened in it on its own, without the PDF; the committed
    public-domain samples are built in and always listed after the user's scores,
-   tagged サンプル (they cannot be deleted).
+   tagged サンプル ("Sample"; they cannot be deleted).
 
 ```sh
 pnpm --filter @guitarmr/demo build              # dist/tky.html

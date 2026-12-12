@@ -4,11 +4,11 @@
 name: web
 
 on:
+  # Not filtered by path: the preview-release ruleset requires test, which would
+  # never report on a PR left out by a filter. The changes job decides instead.
   push:
-    branches: [main]
-    paths: ["web/**", "schemas/**", ".github/workflows/web.yml"]
+    branches: [main, preview-release]
   pull_request:
-    paths: ["web/**", "schemas/**", ".github/workflows/web.yml"]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Whether the change touches the workspace. A test skipped by its condition
+  # counts as passing for the required check.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.diff.outputs.web }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # A PR is checked out as its merge commit, whose first parent is the base
+      # branch; a push to main or preview-release is a PR's merge commit too.
+      - name: Look for changes to the workspace
+        id: diff
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]] ||
+            git diff --name-only HEAD^1 HEAD |
+            grep -qE '^(web|schemas)/|^\.github/(workflows/web\.yml|actions/japanese-font/)'; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "web=false" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     defaults:

@@ -16,12 +16,12 @@ JavaScript side of the bridge is `web/packages/demo/src/android-host.ts`.
 
 | App | Package | Built by |
 | --- | --- | --- |
-| tky | `xyz.amasuda.tky` | `main` → GitHub Release `vX.Y.N` |
-| tky preview | `xyz.amasuda.tky.preview` | each PR → prerelease `tky preview X.Y.N (PR #N)`, tag `vX.Y.N-prN` |
+| tky | `xyz.amasuda.tky` | `main` (each release) → GitHub Release `vX.Y.N` |
+| tky preview | `xyz.amasuda.tky.preview` | `preview-release` (each merged PR) → prerelease `tky preview X.Y.N`, tag `vX.Y.N-preview` |
 
 Both install side by side with their own data. To change or remove the API
-key later, open the settings (the gear) → **API キーを変える・消す**, or
-long-press the app icon → **API キー**; the dialog shows the start and
+key later, open the settings (the gear) → **API キーを変える・消す** ("Change or delete the API key"), or
+long-press the app icon → **API キー** ("API key"); the dialog shows the start and
 the last four characters of the stored key and the day it was saved
 (with the days since), so it can be found in the Claude Console. The back button goes back in the
 page (closes the editor or the play view, then returns to the score list);
@@ -34,17 +34,16 @@ app straight from this repository's GitHub releases.
 
 - **Release app**: add `https://github.com/go-zen-chu/GuitarMR` with the
   default settings. Prereleases are ignored, so only `main` builds arrive.
-- **Preview app (PR builds)**: add the same URL once more with
+- **Preview app (the release train)**: add the same URL once more with
   - *Include prereleases*: on
   - *Filter release titles by regular expression*: `^tky preview`
-    (every PR, newest build first), or `\(PR #12\)$` for one PR
 
-  Each push to a PR publishes a new prerelease and removes that PR's
-  previous one; closing the PR removes them all. A PR from a fork gets no
-  signing secrets and publishes nothing.
+  Each PR merged into `preview-release` publishes a new prerelease; the
+  newest 3 are kept (see docs/development, "Branches and releases"). PRs
+  publish nothing: their APK is kept as a workflow artifact.
 
 The two apps have their own signing keys: the release key is only available
-to `main` builds, so a PR build can never sign as the release app. Each app
+to `main` builds, so a preview build can never sign as the release app. Each app
 keeps one key, so updates install in place. The APK of a run is also kept as
 a workflow artifact.
 

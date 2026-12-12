@@ -1,9 +1,9 @@
 /**
  * The measure editor: a bottom sheet showing the selected measure cut out
  * of the page, with its chords, tab, section start, bar lines and signs, and
- * what the checks found about it. Each
- * field applies when it is changed; "確認済みにして次へ" marks the measure
- * reviewed and moves on. Where detection drew the measure wrong, it can be
+ * what the checks found about it. Each field applies when it is changed;
+ * "確認済みにして次へ" ("Mark reviewed and go to the next") marks the
+ * measure reviewed and moves on. Where detection drew the measure wrong, it can be
  * split (tap where the bar line is), joined with the next one or deleted.
  */
 
