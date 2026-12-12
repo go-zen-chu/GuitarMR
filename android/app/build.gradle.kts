@@ -67,11 +67,11 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
-        // The preview app for trying out PRs: installs next to the release app with its own data.
+        // The preview app (the release train on preview-release): installs next to the release app with its own data.
         debug {
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-" + (System.getenv("TKY_PREVIEW_LABEL") ?: "preview")
-            // One preview key for every PR, so CI builds update the installed preview in place.
+            // One preview key for every build, so CI builds update the installed preview in place.
             signingConfig = signingConfigs.findByName("preview") ?: signingConfigs.getByName("debug")
         }
     }
