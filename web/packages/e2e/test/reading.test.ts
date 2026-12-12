@@ -29,7 +29,8 @@ describe("reading with Claude, when things go wrong or are redone", { timeout: 3
   }
 
   it("If reading is stopped it should keep what was read and continue from the unread pages", async () => {
-    const { page, errors } = await open({ delay: 1500 });
+    // Page 2's request waits until it is stopped, so the stop always lands mid-read.
+    const { page, errors } = await open({ delay: 1500, hold: [2] });
     await page.click("#read");
     await page.waitForFunction(() => document.querySelector("#read-status")?.textContent?.includes("p1 を読んでいます"));
     assert.equal(await page.locator("#read").isDisabled(), true);
