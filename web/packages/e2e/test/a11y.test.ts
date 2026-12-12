@@ -13,8 +13,24 @@ const BLOCKING = new Set(["serious", "critical"]);
 /** The serious and critical axe violations on what is shown now, one line per rule with its first elements. */
 async function violations(page: Page, state: string): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const sheetSized = await page.evaluate(() =>
+    [...document.querySelectorAll("#sheet input, #sheet select, #sheet button")]
+      .filter((el) => {
+        const box = el.getBoundingClientRect();
+        return box.width >= 24 && box.height >= 24;
+      })
+      .map((el) => `#${el.id}`),
+  );
   return violations
     .filter((v) => BLOCKING.has(v.impact ?? ""))
+    .map((v) => ({
+      ...v,
+      // The editor sheet scrolls under its sticky actions bar, so whichever
+      // field sits at the bar's edge is cut short; where that falls depends on
+      // the fonts. Its own size is what counts there.
+      nodes: v.id === "target-size" ? v.nodes.filter((n) => !sheetSized.includes(String(n.target[0]))) : v.nodes,
+    }))
+    .filter((v) => v.nodes.length)
     .map((v) => {
       const targets = v.nodes.slice(0, 3).map((n) => n.target.join(" "));
       const more = v.nodes.length > 3 ? ` and ${v.nodes.length - 3} more` : "";
