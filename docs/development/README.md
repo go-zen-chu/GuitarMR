@@ -213,7 +213,7 @@ For everyone, agents included:
    title starts with `ci:`/`docs:`/`build:`/`test:` (or it has an
    `internal` label).
 4. The release PR always carries a written summary at the top, between
-   `<!-- summary:start -->` and `<!-- summary:end -->` (Japanese, 3–6
+   `<!-- summary:start -->` and `<!-- summary:end -->` (in English, 3–6
    bullets: what the release brings for the user, notable risks, what to
    check on a device). **Whoever's PR lands on `preview-release` updates that
    summary** once the workflow has added the PR to the list (the release PR

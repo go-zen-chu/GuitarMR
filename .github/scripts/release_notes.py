@@ -19,7 +19,8 @@ from typing import Dict, List, Optional
 SUMMARY_START = "<!-- summary:start -->"
 SUMMARY_END = "<!-- summary:end -->"
 SUMMARY_PLACEHOLDER = (
-    "_No summary yet: an agent writes one here before the release is merged. "
+    "_No summary yet: an agent writes one here in English (3-6 bullets: what the release brings "
+    "for the user, notable risks, what to check on a device) before the release is merged. "
     "The workflow keeps whatever is between the summary markers._"
 )
 
