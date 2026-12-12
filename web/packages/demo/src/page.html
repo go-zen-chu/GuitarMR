@@ -96,7 +96,7 @@ button:focus-visible { outline: 3px solid var(--system); outline-offset: 2px; }
 #status-box { position: sticky; top: 8px; z-index: 4; box-shadow: 0 2px 10px var(--scrim); }
 progress { width: 100%; height: 10px; accent-color: var(--measure); }
 .summary { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); }
-.summary h2 { font-size: 1.05rem; overflow-wrap: anywhere; }
+.summary h1 { font-size: 1.05rem; letter-spacing: normal; overflow-wrap: anywhere; }
 .summary .stats { font-family: var(--font-mono); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .actions button { min-height: 44px; padding: 0 16px; border-radius: 8px; cursor: pointer; border: 1px solid var(--rule); background: transparent; }
@@ -267,6 +267,7 @@ body.in-player { overflow: hidden; }
 /* Text sizes follow each measure's own width (container units), times the zoom. */
 /* Each measure stacks fixed-height lines (marks, chords, lyrics), so these
    lines sit at the same height across a row whatever the text size. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .bar { container-type: inline-size; --chord: clamp(1.15rem, 15cqi, 2.1rem); position: relative; display: grid; align-content: start; gap: 2px; padding: 4px 10px 10px; cursor: pointer; outline: none; }
 .bar:focus-visible { box-shadow: inset 0 0 0 2px var(--system); }
 /* Bar lines are drawn, not borders: every measure of a row keeps the same
@@ -434,7 +435,7 @@ body.in-player { overflow: hidden; }
   <section class="view" id="view-score" hidden aria-label="楽譜の詳細" data-i18n-aria-label="scoreDetail">
     <a class="back" href="#/" data-i18n="backToHome">← ホーム</a>
     <section class="summary" id="summary" hidden aria-label="結果" data-i18n-aria-label="result">
-      <div><h2 id="summary-source"></h2><p class="stats" id="summary-stats"></p></div>
+      <div><h1 id="summary-source"></h1><p class="stats" id="summary-stats"></p></div>
       <div class="review-row"><span id="review-summary" class="review-row"></span><button type="button" id="next-attention" hidden data-i18n="toAttention">要確認へ</button><button type="button" class="undo-edit" id="undo-edit" hidden data-i18n="undo">元に戻す</button></div>
       <div class="note-row" id="draft-note" hidden data-i18n="draftNote">前回の作業（この端末のライブラリに残っていた内容）を開きました。<button type="button" id="discard-draft" data-i18n="discardDraft">下書きを捨てて最初から</button></div>
       <div class="ai" id="ai" hidden>
@@ -567,7 +568,7 @@ body.in-player { overflow: hidden; }
       <label class="toggle" data-i18n="chordSound"><input type="checkbox" id="player-chord-sound">コード音</label>
       <label class="toggle" data-i18n="tabSound"><input type="checkbox" id="player-tab-sound">TAB音</label>
       <button type="button" class="explain" id="player-explain" aria-pressed="false" data-i18n="explain">解説</button>
-      <div class="zoom"><button type="button" id="player-smaller" aria-label="文字を小さく" data-i18n-aria-label="smaller">A−</button><button type="button" id="player-larger" aria-label="文字を大きく" data-i18n-aria-label="larger">A＋</button></div>
+      <div class="zoom"><button type="button" id="player-smaller" aria-label="A− 文字を小さく" data-i18n-aria-label="smaller">A−</button><button type="button" id="player-larger" aria-label="A＋ 文字を大きく" data-i18n-aria-label="larger">A＋</button></div>
     </div>
   </div>
   <div class="player-notes" id="player-notes" hidden></div>
