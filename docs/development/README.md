@@ -212,20 +212,23 @@ For everyone, agents included:
    title says "fix" (or it has a `bug`/`fix` label) and as internal when its
    title starts with `ci:`/`docs:`/`build:`/`test:` (or it has an
    `internal` label).
-4. Before the owner merges a release, an agent may be asked to write a
-   summary of the whole release between `<!-- summary:start -->` and
-   `<!-- summary:end -->` at the top of the release PR; the workflow keeps it
-   when it rewrites the rest of the body
-   (`.github/scripts/release_notes.py`).
+4. The release PR always carries a written summary at the top, between
+   `<!-- summary:start -->` and `<!-- summary:end -->` (Japanese, 3–6
+   bullets: what the release brings for the user, notable risks, what to
+   check on a device). **Whoever's PR lands on `preview-release` updates that
+   summary** once the workflow has added the PR to the list (the release PR
+   opens with the first PR after a release). The workflow keeps the summary
+   when it rewrites the rest of the body (`.github/scripts/release_notes.py`).
 
 After a release merges, `release-train.yml` brings `main` back into
-`preview-release` (fast-forward, or a merge commit by GitHub Actions; never a
-force push). The Quest (Unity) app has no CI build and is not part of the
+`preview-release` through a PR **Sync main into preview-release**, which it
+merges itself once the checks pass (nobody else needs to touch it unless it
+reports a conflict). The Quest (Unity) app has no CI build and is not part of the
 train: build it locally from either branch.
 
 Repository settings that back this: the `preview-release` ruleset (PRs with
 merge commits only, required checks `build` and `test`, no deletion or force
-push, GitHub Actions may bypass to sync), the `main` ruleset (PR with one
+push, no bypass), the `main` ruleset (PR with one
 approval, required check `build`, merge commits only, stale approvals
 dismissed on push), auto-merge allowed, and GitHub Actions allowed to
 create PRs.
