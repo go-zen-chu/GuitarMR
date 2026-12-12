@@ -1,0 +1,168 @@
+# The release train: PRs merge into preview-release (auto-merge once the
+# required checks pass), every merge there publishes the preview app
+# (android.yml), and a standing PR "Release: preview-release → main" carries
+# them all to main, where only the owner merges.
+#
+# - release-pr (push to preview-release): opens that PR, or updates its body,
+#   with every PR merged into preview-release since the last release, grouped
+#   by .github/scripts/release_notes.py. A summary written by hand between the
+#   summary markers at the top is kept.
+# - sync (push to main): brings main back into preview-release through a PR
+#   "Sync main into preview-release" that this job merges (merge commit) once
+#   its checks pass, so the next release PR holds only what is new. A PR
+#   because the preview-release ruleset admits no direct push, and GitHub
+#   Actions cannot be its bypass actor on a personal repository.
+# - scripts (PRs touching .github/scripts): the tests of the body generator.
+name: release-train
+
+on:
+  push:
+    branches: [main, preview-release]
+  pull_request:
+    paths: [".github/scripts/**", ".github/workflows/release-train.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-pr:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/preview-release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: release-train-pr
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: List the PRs merged since the last release
+        id: prs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags origin main
+          if git diff --quiet origin/main HEAD; then
+            echo "preview-release holds nothing that main does not"
+            echo "pending=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Each PR lands on preview-release as a merge commit on its first-parent line.
+          git log --first-parent --format=%H origin/main..HEAD |
+            while read -r sha; do
+              gh api "repos/$GITHUB_REPOSITORY/commits/$sha/pulls" --jq ".[] |
+                select(.merge_commit_sha == \"$sha\" and .base.ref == \"preview-release\" and .head.ref != \"main\") |
+                {number, title, url: .html_url, body, labels: [.labels[].name]}"
+            done |
+            jq -s 'unique_by(.number)' > "$RUNNER_TEMP/prs.json"
+          echo "pending=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the release PR
+        if: steps.prs.outputs.pending == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Release: preview-release → main"
+        run: |
+          number=$(gh pr list -R "$GITHUB_REPOSITORY" --base main --head preview-release --state open \
+            --json number -q '.[0].number')
+          args=(--prs "$RUNNER_TEMP/prs.json" --head "$GITHUB_SHA")
+          if [[ -n "$number" ]]; then
+            gh pr view "$number" -R "$GITHUB_REPOSITORY" --json body -q .body > "$RUNNER_TEMP/previous.md"
+            args+=(--previous-body "$RUNNER_TEMP/previous.md")
+          fi
+          python3 .github/scripts/release_notes.py "${args[@]}" > "$RUNNER_TEMP/body.md"
+          if [[ -n "$number" ]]; then
+            gh pr edit "$number" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create -R "$GITHUB_REPOSITORY" --base main --head preview-release \
+              --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          fi
+
+  sync:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    # Waits for main's own checks (the android build takes the longest).
+    timeout-minutes: 60
+    concurrency:
+      group: release-train-sync
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+      # A merge made with this token starts no workflows, so the checks the
+      # release PR needs on the new preview-release commit are started by hand.
+      actions: write
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Merge main into preview-release through a PR
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags origin main preview-release
+          if git merge-base --is-ancestor origin/main origin/preview-release; then
+            echo "preview-release already holds main"
+            echo "merged=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pr=$(gh pr list -R "$GITHUB_REPOSITORY" --base preview-release --head main --state open \
+            --json number -q '.[0].number')
+          if [[ -z "$pr" ]]; then
+            gh pr create -R "$GITHUB_REPOSITORY" --base preview-release --head main \
+              --title "Sync main into preview-release" \
+              --body "Brings the release just merged into main back into preview-release. Merged by the release-train workflow once the checks pass; on a conflict, resolve it here."
+            pr=$(gh pr list -R "$GITHUB_REPOSITORY" --base preview-release --head main --state open \
+              --json number -q '.[0].number')
+          fi
+          # The PR's head is main's commit, whose push runs report the required checks.
+          for _ in $(seq 1 110); do
+            state=$(gh pr view "$pr" -R "$GITHUB_REPOSITORY" --json state,mergeStateStatus \
+              -q 'if .state == "OPEN" then .mergeStateStatus else .state end')
+            case "$state" in
+              CLEAN | UNSTABLE | HAS_HOOKS)
+                gh pr merge "$pr" -R "$GITHUB_REPOSITORY" --merge
+                echo "merged=true" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              MERGED)
+                echo "merged=true" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              DIRTY)
+                echo "::error::main does not merge cleanly into preview-release: resolve the conflict in #$pr"
+                exit 1 ;;
+              CLOSED)
+                echo "::error::#$pr was closed without merging"
+                exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::error::the checks of #$pr did not pass in time (state $state)"
+          exit 1
+
+      - name: Start the checks on the merge commit
+        if: steps.sync.outputs.merged == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run android.yml -R "$GITHUB_REPOSITORY" --ref preview-release
+          gh workflow run web.yml -R "$GITHUB_REPOSITORY" --ref preview-release
+
+  scripts:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Test the release PR body generator
+        run: python3 -m unittest discover -s .github/scripts -v

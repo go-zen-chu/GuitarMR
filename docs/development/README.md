@@ -183,6 +183,56 @@ adb logcat -s Unity
 Score loading failures are logged as errors with the exception message, and
 also surfaced on the score panel itself.
 
+## Branches and releases (the release train)
+
+| Branch | What lands there | What it releases |
+| --- | --- | --- |
+| `preview-release` | Every PR, merged by GitHub auto-merge (merge commit) once the required checks (`build`, `test`) pass | Each merge publishes the **tky preview** prerelease (`vX.Y.N-preview`, the newest 3 kept) |
+| `main` | Only the standing PR **Release: preview-release → main**, opened and kept up to date by `release-train.yml` | Each merge publishes the **tky** release (`vX.Y.N`) |
+
+For everyone, agents included:
+
+1. Branch off `origin/preview-release`, open the PR against it and turn on
+   auto-merge:
+
+   ```sh
+   git fetch origin && git switch -c <user>/<topic> origin/preview-release
+   gh pr create --base preview-release ...
+   gh pr merge --auto --merge
+   ```
+
+2. **Never push to `main` or `preview-release`, never open a PR against
+   `main`, and never merge, approve or auto-merge the release PR**: the
+   owner reviews and merges it. (Agents push as the owner's account, so
+   GitHub cannot tell them apart; this rule is what keeps the human gate.)
+3. Write the PR body with `## Why` (one or two sentences: it becomes the
+   PR's line in the release PR) and, when something needs a look on a
+   phone or the headset, a `## Device check` section of `- [ ]` items (they
+   are collected into the release PR). A PR is grouped as a fix when its
+   title says "fix" (or it has a `bug`/`fix` label) and as internal when its
+   title starts with `ci:`/`docs:`/`build:`/`test:` (or it has an
+   `internal` label).
+4. The release PR always carries a written summary at the top, between
+   `<!-- summary:start -->` and `<!-- summary:end -->` (Japanese, 3–6
+   bullets: what the release brings for the user, notable risks, what to
+   check on a device). **Whoever's PR lands on `preview-release` updates that
+   summary** once the workflow has added the PR to the list (the release PR
+   opens with the first PR after a release). The workflow keeps the summary
+   when it rewrites the rest of the body (`.github/scripts/release_notes.py`).
+
+After a release merges, `release-train.yml` brings `main` back into
+`preview-release` through a PR **Sync main into preview-release**, which it
+merges itself once the checks pass (nobody else needs to touch it unless it
+reports a conflict). The Quest (Unity) app has no CI build and is not part of the
+train: build it locally from either branch.
+
+Repository settings that back this: the `preview-release` ruleset (PRs with
+merge commits only, required checks `build` and `test`, no deletion or force
+push, no bypass), the `main` ruleset (PR with one
+approval, required check `build`, merge commits only, stale approvals
+dismissed on push), auto-merge allowed, and GitHub Actions allowed to
+create PRs.
+
 ## Project conventions
 
 - Follow the layered structure described in docs/design/mr.md (ADR-004): pure logic
