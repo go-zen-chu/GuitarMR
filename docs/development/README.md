@@ -240,6 +240,6 @@ create PRs.
   `App`.
 - New interfaces belong to the layer that consumes them (ports live in
   `Usecase/Ports.cs`).
-- All comments and log messages are written in English.
+- Everything in the repository and on GitHub is written in English (PR titles and bodies, commit messages, comments, release notes, docs and code comments); quoted Japanese UI strings get an English gloss. See `CLAUDE.md`, "Language".
 - Add BDD-style EditMode tests (`If_xxx_it_should_yyy`) for any new domain or
   use case logic.

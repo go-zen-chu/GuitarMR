@@ -20,8 +20,8 @@ JavaScript side of the bridge is `web/packages/demo/src/android-host.ts`.
 | tky preview | `xyz.amasuda.tky.preview` | `preview-release` (each merged PR) → prerelease `tky preview X.Y.N`, tag `vX.Y.N-preview` |
 
 Both install side by side with their own data. To change or remove the API
-key later, open the settings (the gear) → **API キーを変える・消す**, or
-long-press the app icon → **API キー**; the dialog shows the start and
+key later, open the settings (the gear) → **API キーを変える・消す** ("Change or delete the API key"), or
+long-press the app icon → **API キー** ("API key"); the dialog shows the start and
 the last four characters of the stored key and the day it was saved
 (with the days since), so it can be found in the Claude Console. The back button goes back in the
 page (closes the editor or the play view, then returns to the score list);
