@@ -37,6 +37,8 @@ export interface FakeClaude {
   notScore?: string[];
   /** Milliseconds each answer takes (default 100); a request can be stopped meanwhile. */
   delay?: number;
+  /** Never answer the n-th requests (1-based) on their own: they wait until reading is stopped. */
+  hold?: number[];
   /** What a save does: keep the file (default) or be declined by the viewer. */
   save?: "keep" | "decline";
 }
@@ -94,7 +96,7 @@ export async function openPage(browser: Browser, options: OpenOptions = {}): Pro
  */
 function fakeClaude(configJson: string) {
   // The truth is untyped JSON, as before.
-  const { truth, errors = {}, notScore = [], delay = 100, save = "keep" } = JSON.parse(configJson);
+  const { truth, errors = {}, notScore = [], delay = 100, hold = [], save = "keep" } = JSON.parse(configJson);
   const all = truth.sections.flatMap((s: { label?: string; measures: Record<string, unknown>[] }) =>
     s.measures.map((m, i) => ({ m, label: i === 0 ? s.label : undefined })),
   );
@@ -108,7 +110,9 @@ function fakeClaude(configJson: string) {
   const answerAfter = (signal?: AbortSignal) =>
     new Promise<void>((resolve, reject) => {
       const n = ++requests;
-      const timer = setTimeout(() => (errors[n] ? reject({ code: errors[n], message: errors[n] }) : resolve()), delay);
+      const timer = hold.includes(n)
+        ? undefined
+        : setTimeout(() => (errors[n] ? reject({ code: errors[n], message: errors[n] }) : resolve()), delay);
       signal?.addEventListener("abort", () => {
         clearTimeout(timer);
         reject({ code: "cancelled", message: "cancelled" });

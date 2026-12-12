@@ -97,7 +97,8 @@ project starts taking external contributions.
       (`.github/workflows/web.yml`: type checks, unit tests, the phone
       page build and its end-to-end tests) and the Android app
       (`.github/workflows/android.yml`: unit tests, lint, signed APKs,
-      GitHub Releases from main and preview prereleases from PRs). Still to do: run the Unity
+      GitHub Releases from main and preview prereleases from
+      `preview-release`, the release train in docs/development). Still to do: run the Unity
       EditMode tests headless (needs a Unity license secret, e.g.
       game-ci/unity-test-runner). The on-device smoke check
       (`scripts/run-device-tests.sh`) runs locally only; running it in CI

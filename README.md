@@ -51,7 +51,7 @@ serves it on http://127.0.0.1:5173/ and reloads the page on every save
 (see [web/packages/demo](web/packages/demo/README.md#local-dev-server)).
 
 Opened from disk or the dev server, the page detects measures, edits, plays and saves gts
-files; reading chords and structure with Claude ("読み取る") only works
+files; reading chords and structure with Claude ("読み取る", "Read") only works
 when the page is published as a claude.ai Artifact
 (see [web/packages/demo](web/packages/demo/README.md)).
 

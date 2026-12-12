@@ -132,8 +132,8 @@ PWA only adds the other backend.
 
 **Amendment (2026-11-02)**: the page is laid out as an app, **tky** (the
 name of the Android app, ADR-010), with layout detection one feature in it.
-- **Screens**: the score list (楽譜, the first view: the library with
-  progress per score and the built-in play samples), scanning (スキャン:
+- **Screens**: the score list (楽譜, "Scores", the first view: the library with
+  progress per score and the built-in play samples), scanning (スキャン, "Scan":
   picking PDFs and photos, the photo tray, the scan samples) and one
   score (reading with Claude, checks, the measures, saving, playing).
   Settings sit behind a gear (moving devices, storage, a gts file in the

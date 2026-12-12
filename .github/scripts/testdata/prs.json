@@ -1,0 +1,25 @@
+[
+  {
+    "number": 25,
+    "title": "Scan and reading: leave a page that is not a score out on its own",
+    "url": "https://github.com/go-zen-chu/GuitarMR/pull/25",
+    "labels": [],
+    "body": "## Why\n\nA page of chord diagrams passed detection: its strings run across like a TAB's lines and every fret became a bar line. Its narrow \"measures\" joined the score. The page could not be read.\n\n## What\n\n- **Scan**: skip such pages.\n\n## Device check\n\n- [ ] Open a PDF with a chord table page; the page is left out\n- [x] Already checked in the emulator\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n"
+  },
+  {
+    "number": 24,
+    "title": "android: back up and restore signing keys with LastPass",
+    "url": "https://github.com/go-zen-chu/GuitarMR/pull/24",
+    "labels": [
+      "internal"
+    ],
+    "body": "Adds a script that stores the signing keystores in LastPass and restores them.\n\n## Tests\n\n- shellcheck clean\n"
+  },
+  {
+    "number": 26,
+    "title": "tky: fix the play view crash after undo",
+    "url": "https://github.com/go-zen-chu/GuitarMR/pull/26",
+    "labels": [],
+    "body": null
+  }
+]
