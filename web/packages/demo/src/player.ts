@@ -287,7 +287,13 @@ export function createPlayer(text: Messages) {
         for (const c of withShapes) row.append(diagram(shapes[c.shape!]!.frets as (number | null)[]));
         cell.append(row);
       }
-      cell.setAttribute("aria-label", `${text.measureLabel(k + 1)} ${chords.map((c) => c.symbol).join(" ")} ${lyric ?? ""}`);
+      // Named by its contents (the tab and the beat marks are hidden from
+      // screen readers), so the name holds the visible text, after the
+      // measure number that is only spoken.
+      const number = document.createElement("span");
+      number.className = "sr-only";
+      number.textContent = text.measureLabel(k + 1);
+      cell.prepend(number);
       return cell;
     });
     el.bars.replaceChildren(...cells);

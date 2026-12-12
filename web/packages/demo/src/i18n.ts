@@ -172,8 +172,8 @@ export const PAGE_EN: Record<string, string> = {
   showChords: "Chords",
   showTab: "Tab",
   explain: "Explain",
-  smaller: "Smaller text",
-  larger: "Larger text",
+  smaller: "A− Smaller text",
+  larger: "A＋ Larger text",
   progressionNotes: "About the chord progression",
   closeExplanation: "Close the explanation",
 };

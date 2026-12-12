@@ -161,6 +161,7 @@ class MainActivity : Activity(), PageHost {
             hint = getString(R.string.api_key_hint)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             isSingleLine = true
+            minHeight = (MIN_TOUCH_TARGET_DP * resources.displayMetrics.density).toInt()
         }
         val container = FrameLayout(this).apply {
             val gutter = (20 * resources.displayMetrics.density).toInt()
@@ -364,5 +365,8 @@ class MainActivity : Activity(), PageHost {
         const val REQUEST_OPEN = 1
         const val REQUEST_PHOTO = 2
         const val REQUEST_SAVE = 3
+
+        // The smallest touch target of Android's accessibility guidelines.
+        const val MIN_TOUCH_TARGET_DP = 48
     }
 }

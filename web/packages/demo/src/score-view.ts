@@ -117,11 +117,14 @@ export function drawPage(
       role: "button",
     });
     const line = measureLine(m, labels.get(m.id), doc.meta.timeSignature);
-    g.setAttribute("aria-label", `${m.id} ${statusLabels[status]} ${line}`);
+    const number = m.id.replace(/^m/, "");
+    // The visible number and line come first, so the name holds what is shown (WCAG 2.5.3).
+    g.setAttribute("aria-label", `${number} ${line} (${statusLabels[status]})`);
     const inset = W / 400;
     g.append(el("rect", { class: "box", x: x0 * W + inset, y: y0 * H, width: (x1 - x0) * W - 2 * inset, height: (y1 - y0) * H }));
     const num = el("text", { class: "num", x: x0 * W + 2 * inset, y: y0 * H + font * 0.9, "font-size": font * 0.8 });
-    num.textContent = m.id.replace(/^m/, "");
+    // The space keeps the number a word of its own in the text read off the measure (it does not render).
+    num.textContent = `${number} `;
     g.append(num);
     if (line) {
       const text = el("text", { class: "line", x: x0 * W + 2 * inset, y: y0 * H + font * 1.9, "font-size": font });
