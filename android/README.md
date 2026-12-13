@@ -62,6 +62,19 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk                 # the p
 Without the signing variables both builds use the local debug key. The
 page in a debug build can be inspected from `chrome://inspect`.
 
+## Accessibility checks
+
+Both run in CI's `build` job, which PRs to `preview-release` and `main` must pass:
+
+- Lint fails on every check of its Accessibility category (`lint` in
+  `app/build.gradle.kts`).
+- `AccessibilityChecksTest` runs Google's Accessibility Test Framework
+  (the latest preset: 48dp touch targets, text contrast, missing and
+  duplicate labels, …) over the app's own screens, the page's WebView and
+  both forms of the API key dialog, under Robolectric on the JVM (no
+  emulator). The page inside the WebView is checked by axe-core in the web
+  e2e tests (`web/packages/e2e/test/a11y.test.ts`).
+
 ## Signing
 
 CI signs each app with its own keystore; a `main` build fails without the

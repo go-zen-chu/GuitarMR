@@ -86,6 +86,22 @@ android {
     lint {
         abortOnError = true
         warningsAsErrors = false
+        // Every check of lint's Accessibility category fails the build, not only the ones that are errors by default.
+        error += setOf(
+            "AccessibilityFocus",
+            "AccessibilityScrollActions",
+            "AccessibilityWindowStateChangedEvent",
+            "ClickableViewAccessibility",
+            "ContentDescription",
+            "GetContentDescriptionOverride",
+            "KeyboardInaccessibleWidget",
+            "LabelFor",
+        )
+    }
+
+    // Robolectric runs the accessibility checks of the app's screens on the JVM, with the app's resources.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -99,4 +115,6 @@ kotlin {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("com.google.android.apps.common.testing.accessibility.framework:accessibility-test-framework:4.1.1")
 }
