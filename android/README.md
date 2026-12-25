@@ -106,6 +106,8 @@ android/scripts/lastpass-signing.sh backup tky-release ~/.config/tky/tky-release
 android/scripts/lastpass-signing.sh backup tky-preview ~/.config/tky/tky-preview.jks
 android/scripts/lastpass-signing.sh restore tky-release ~/.config/tky/tky-release.jks
 ```
+`android/scripts/test/test-lastpass-signing.sh` tests the script against a stub
+`lpass` (CI runs it too); keep the stub in line with the real CLI's options.
 A new key also needs its certificate SHA-256 updated in the workflow.
 
 A preview app installed before the preview key was split off carries the
