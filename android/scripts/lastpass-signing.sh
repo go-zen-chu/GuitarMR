@@ -49,14 +49,23 @@ if [[ "$ACTION" == "backup" ]]; then
 	[[ -n "$sha256" ]] || { echo "Cannot open $KEYSTORE with the password in $PASSWORD_FILE" >&2; exit 1; }
 	keystore_base64=$(base64 < "$KEYSTORE" | tr -d '\n')
 
-	# The note goes through stdin so the password never shows up in the process list.
-	{
+	note=$(
 		echo "Signing key backup (PKCS12) by android/scripts/lastpass-signing.sh"
 		echo "File: $(basename "$KEYSTORE")"
 		echo "Certificate-SHA256: $sha256"
 		echo "Password: $(tr -d '\n' < "$PASSWORD_FILE")"
 		echo "Keystore-Base64: $keystore_base64"
-	} | lpass add --sync=now --non-interactive --note-type=generic --notes "$ENTRY"
+	)
+	# lastpass-cli's MAX_NOTE_LEN: LastPass does not keep longer notes.
+	if (( ${#note} > 45000 )); then
+		echo "$KEYSTORE is too large for a LastPass note (${#note} of 45000 characters)" >&2
+		exit 1
+	fi
+
+	# A plain secure note: lpass add --notes without --note-type, whose values
+	# are only the templates (server, ssh-key, ...) that would reshape the note.
+	# The note goes through stdin so the password never shows up in the process list.
+	printf '%s\n' "$note" | lpass add --sync=now --non-interactive --notes "$ENTRY"
 
 	stored=$(lpass show --sync=now --notes "$ENTRY")
 	if [[ "$(note_field Keystore-Base64 "$stored")" != "$keystore_base64" ||

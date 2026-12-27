@@ -85,6 +85,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # Against a stub lpass that follows the real CLI's options (no LastPass account needed).
+      - name: Check the LastPass signing script
+        run: |
+          shellcheck android/scripts/lastpass-signing.sh android/scripts/test/test-lastpass-signing.sh android/scripts/test/stub/lpass
+          android/scripts/test/test-lastpass-signing.sh
+
       - uses: ./.github/actions/prepare-android
 
       # PRs from forks get no secrets: they build with the debug key and publish nothing.

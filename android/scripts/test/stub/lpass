@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# A stand-in for the LastPass CLI (lpass) used by test-lastpass-signing.sh.
+#
+# It follows lastpass-cli 1.6 (cmd-add.c, cmd-show.c, cmd-status.c, notes.c) for
+# the commands the signing script uses: unknown options and --note-type values
+# are usage errors, add takes exactly one of its field choices, and a note added
+# with --notes alone is a plain secure note that show --notes prints verbatim.
+# Entries are files under $LPASS_STUB_VAULT; $LPASS_STUB_LOGGED_IN=0 logs out.
+set -euo pipefail
+
+: "${LPASS_STUB_VAULT:?LPASS_STUB_VAULT is not set}"
+
+# Exits with lpass's usage error.
+die_usage() {
+	echo "Usage: lpass $1" >&2
+	exit 1
+}
+
+# Exits like lpass's die().
+die() {
+	echo "Error: $1" >&2
+	exit 1
+}
+
+# Checks a --sync value as parse_sync_string() does.
+check_sync() {
+	[[ "$1" == "auto" || "$1" == "now" || "$1" == "no" ]] || die_usage "... --sync=auto|now|no"
+}
+
+# Prints the template name of a --note-type short name, as notes_get_type_by_shortname() does.
+note_type_name() {
+	case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+	amex) echo "American Express" ;;
+	bank) echo "Bank Account" ;;
+	credit-card) echo "Credit Card" ;;
+	database) echo "Database" ;;
+	drivers-license) echo "Driver's License" ;;
+	email) echo "Email Account" ;;
+	health-insurance) echo "Health Insurance" ;;
+	im) echo "Instant Messenger" ;;
+	insurance) echo "Insurance" ;;
+	mastercard) echo "Mastercard" ;;
+	membership) echo "Membership" ;;
+	passport) echo "Passport" ;;
+	server) echo "Server" ;;
+	ssn) echo "Social Security" ;;
+	software-license) echo "Software License" ;;
+	ssh-key) echo "SSH Key" ;;
+	visa) echo "VISA" ;;
+	wifi) echo "Wi-Fi Password" ;;
+	*) die_usage "... --note-type=TYPE
+
+Valid values for TYPE: amex bank credit-card database drivers-license email health-insurance im insurance mastercard membership passport server software-license ssh-key ssn visa wifi" ;;
+	esac
+}
+
+# Prints the vault file of an entry name.
+entry_file() {
+	printf '%s/%s' "$LPASS_STUB_VAULT" "$(printf '%s' "$1" | od -An -tx1 | tr -d ' \n')"
+}
+
+# Requires a login, as init_all() does.
+require_login() {
+	[[ "${LPASS_STUB_LOGGED_IN:-1}" == "1" ]] || die "Could not find decryption key. Perhaps you need to login with \`lpass login\`."
+}
+
+cmd_status() {
+	local quiet=false
+	for arg in "$@"; do
+		case "$arg" in
+		-q | --quiet) quiet=true ;;
+		--color=*) ;;
+		*) die_usage "status [--quiet, -q] [--color=auto|never|always]" ;;
+		esac
+	done
+	if [[ "${LPASS_STUB_LOGGED_IN:-1}" == "1" ]]; then
+		$quiet || echo "Logged in as stub@example.com."
+		return 0
+	fi
+	$quiet || echo "Not logged in."
+	return 1
+}
+
+cmd_add() {
+	local usage="add [--sync=auto|now|no] [--non-interactive] [--color=auto|never|always] {--username|--password|--url|--notes|--field=FIELD|--note-type=NOTETYPE} NAME"
+	local choice="" note_type="" non_interactive=false names=()
+	while (($#)); do
+		case "$1" in
+		--sync=*) check_sync "${1#--sync=}" ;;
+		--sync) shift; check_sync "${1:-}" ;;
+		--username | -u | --password | -p | --url | --notes | --field=*)
+			[[ -z "$choice" ]] || die_usage "add ... {--username|--password|--url|--notes|--field=FIELD|--note-type=NOTE_TYPE}"
+			choice="$1"
+			;;
+		--note-type=*) note_type=$(note_type_name "${1#--note-type=}") ;;
+		--note-type) shift; note_type=$(note_type_name "${1:-}") ;;
+		--non-interactive) non_interactive=true ;;
+		--app | --color=*) ;;
+		-*) die_usage "$usage" ;;
+		*) names+=("$1") ;;
+		esac
+		shift
+	done
+	((${#names[@]} == 1)) || die_usage "$usage"
+	require_login
+	[[ -n "$choice" || -n "$note_type" ]] || die_usage "$usage"
+	[[ -z "$note_type" || -z "$choice" || "$choice" == "--notes" ]] || die "Note type may only be used with secure notes"
+	$non_interactive || die "the stub cannot open an editor: pass --non-interactive"
+	[[ "$choice" == "--notes" ]] || die "the stub only adds secure notes (--notes)"
+
+	local file note
+	file=$(entry_file "${names[0]}")
+	# lpass add never replaces an entry; it adds a second one with the same name.
+	[[ ! -e "$file" ]] || die "the stub keeps one entry per name: ${names[0]} already exists"
+	note=$(cat)
+	[[ -z "$note_type" ]] || note="NoteType:$note_type"$'\n'"$note"
+	printf '%s' "$note" > "$file"
+}
+
+cmd_show() {
+	local usage="show [--sync=auto|now|no] [--clip, -c] [--quiet, -q] [--expand-multi, -x] [--json, -j] [--all|--username|--password|--url|--notes|--field=FIELD|--id|--name|--attach=ATTACHID] [--basic-regexp, -G|--fixed-strings, -F] [--color=auto|never|always] {UNIQUENAME|UNIQUEID}"
+	local choice=all names=()
+	while (($#)); do
+		case "$1" in
+		--sync=*) check_sync "${1#--sync=}" ;;
+		--sync) shift; check_sync "${1:-}" ;;
+		--notes) choice=notes ;;
+		--all) choice=all ;;
+		--username | -u | --password | -p | --url | --id | --name | --field=* | --attach=*)
+			die "the stub only shows whole entries or --notes"
+			;;
+		-q | --quiet | -x | --expand-multi | -G | --basic-regexp | -F | --fixed-strings | --color=*) ;;
+		-*) die_usage "$usage" ;;
+		*) names+=("$1") ;;
+		esac
+		shift
+	done
+	((${#names[@]} >= 1)) || die_usage "$usage"
+	require_login
+
+	local file
+	file=$(entry_file "${names[0]}")
+	[[ -e "$file" ]] || die "Could not find specified account(s)."
+	if [[ "$choice" == "notes" ]]; then
+		cat "$file"
+		echo
+	else
+		echo "${names[0]} [id: 0]"
+		echo "URL: http://sn"
+		echo "Notes: $(cat "$file")"
+	fi
+}
+
+command="${1:-}"
+shift || true
+case "$command" in
+status) cmd_status "$@" ;;
+add) cmd_add "$@" ;;
+show) cmd_show "$@" ;;
+*) die "the stub does not implement lpass ${command:-(no command)}" ;;
+esac
